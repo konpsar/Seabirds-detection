@@ -14,3 +14,13 @@ dependencies = [
   "tgt>=1.5,<2",
   "matplotlib>=3.8,<4",
 ]
+
+[build-system]
+requires = ["uv_build>=0.9.17,<0.10"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "seabird"
+
+[project.scripts]
+seabird = "seabird.app:main"

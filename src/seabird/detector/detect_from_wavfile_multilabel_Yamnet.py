@@ -10,7 +10,7 @@ import librosa
 from tensorflow.keras.models import Model
 from tensorflow.keras.models import load_model
 import tensorflow as tf
-from trainable_yamnet import get_retrained_yamnet
+from .trainable_yamnet import get_retrained_yamnet
 # from feature_extraction_from_textgrid_Yamnet import define_idx_borders
 
 from tensorflow.python.util import deprecation

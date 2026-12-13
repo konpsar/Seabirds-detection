@@ -6,7 +6,7 @@ import soundfile as sf
 from PySide6 import QtCore as C, QtWidgets as W
 from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
 import pyqtgraph as pg
-from theme import button, label
+from .theme import button, label
 
 
 class Preview(W.QWidget):

@@ -1,11 +1,2 @@
-# Legacy pip installation. Prefer uv sync --locked.
-pyside6>=6.8,<6.11
-pyqtgraph>=0.13,<0.15
-numpy>=1.26,<2
-pandas>=2.2,<3
-openpyxl>=3.1,<4
-soundfile>=0.12,<1
-librosa>=0.10.2,<0.12
-tensorflow>=2.15.1,<2.16
-tgt>=1.5,<2
-matplotlib>=3.8,<4
+# Install the checkout and its pyproject.toml dependencies for pip users.
+-e .

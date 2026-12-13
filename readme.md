@@ -10,10 +10,37 @@ Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and run th
 
 ```sh
 uv sync --locked
-uv run --locked python main.py
+uv run --locked seabird
 ```
 
-The app uses the included `src/` and `model/model2run.hdf5`. The legacy PyQt5 entry point (`seabirds_gui.py`) and its separate dependencies (`src/requirements.txt`) are preserved for reference. Use `main.py` in the uv environment.
+The original launch command `uv run --locked python main.py` also works. The editable install uses the model and resources from this checkout. Keep those directories alongside `src/`. With Python 3.11 and pip, use `python -m pip install -e .` from the repository root.
+
+## Project structure
+
+```text
+main.py                       Desktop launcher
+src/seabird/
+    app.py                    Qt startup and multiprocessing setup
+    ui/
+        window.py             Setup and review screens
+        results_model.py      Qt table model
+        preview.py            Playback, waveform and spectrogram
+        theme.py              Styling and shared widgets
+        worker.py             Qt background worker
+    analysis/
+        settings.py           Paths and run settings
+        files.py              Recording discovery and output names
+        pipeline.py           Per-recording detection and batch execution
+        results.py            Filtering and duration summaries
+        exports.py            Reports and TXT/Excel exports
+    detector/                 Original YAMNet processing and model code
+model/                        Trained weights
+resources/                    Icons and screenshots
+legacy/                       PyQt5 application and its separate requirements
+tests/                        Analysis and desktop tests
+```
+
+The analysis modules can run without a Qt application. TensorFlow loads inside the detection workers. The optional argument to `uv run seabird /path/to/checkout` points to a trusted original checkout with `src/lib.py` and `model/model2run.hdf5`.
 
 ## Analyze recordings
 
@@ -32,7 +59,7 @@ Search by recording name, sort columns or filter by species. Both species select
 
 ## Tests
 
-Run `uv run --locked python -m unittest discover -s tests` for the offscreen UI test using synthetic audio and example result rows. It checks filtering, audio preview, duration summaries, exports and empty results independently of model accuracy.
+Run `uv run --locked python -m unittest discover -s tests` for the analysis tests and the offscreen UI test using synthetic audio and example result rows. It checks filtering, audio preview, duration summaries, exports and empty results independently of model accuracy.
 
 ## Training data
 

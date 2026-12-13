@@ -10,8 +10,8 @@ import numpy as np
 import pandas as pd
 import soundfile as sf
 from PySide6 import QtCore as C, QtWidgets as W
-from ui import MyWin
-from backend import discover
+from seabird.ui.window import MainWindow
+from seabird.analysis.files import discover
 
 
 class DesktopTest(unittest.TestCase):
@@ -23,8 +23,8 @@ class DesktopTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             prefs = C.QSettings(str(root / "settings.ini"), C.QSettings.IniFormat)
-            with patch("ui.C.QSettings", return_value=prefs):
-                w = MyWin()
+            with patch("seabird.ui.window.C.QSettings", return_value=prefs):
+                w = MainWindow()
             w.show()
             w.expand()
             w.dark.setChecked(True)

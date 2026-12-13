@@ -4,75 +4,21 @@ import os
 from pathlib import Path
 from PySide6 import QtCore as C, QtGui as G, QtWidgets as W
 import pandas as pd
-from backend import Settings, discover, analyze, unique_path, CLASSES
-from theme import label, button, card, stepper, Banner, stylesheet
-from preview import Preview
+from ..analysis.settings import Settings, CLASSES, PROJECT_ROOT
+from ..analysis.files import discover
+from ..analysis.exports import export_table
+from ..analysis.pipeline import detector_files
+from ..analysis.results import result_rows
+from .theme import label, button, card, stepper, Banner, stylesheet
+from .preview import Preview
+from .worker import Worker
+from .results_model import ResultsModel
 
 
-class ResultsModel(C.QAbstractTableModel):
-    def __init__(self, data, parent=None):
-        super().__init__(parent)
-        self._data = data
-
-    def rowCount(self, parent=C.QModelIndex()):
-        return 0 if parent.isValid() else len(self._data)
-
-    def columnCount(self, parent=C.QModelIndex()):
-        return 0 if parent.isValid() else len(self._data.columns)
-
-    def data(self, index, role=C.Qt.DisplayRole):
-        if index.isValid() and role == C.Qt.UserRole:
-            value = self._data.iat[index.row(), index.column()]
-            return value.item() if hasattr(value, "item") else value
-        if index.isValid() and role in (C.Qt.DisplayRole, C.Qt.ToolTipRole):
-            value = self._data.iat[index.row(), index.column()]
-            return "" if pd.isna(value) else str(value)
-        return None
-
-    def headerData(self, section, orientation, role=C.Qt.DisplayRole):
-        if role == C.Qt.DisplayRole:
-            return (
-                {
-                    "class": "Species",
-                    "start": "Start (s)",
-                    "stop": "End (s)",
-                    "wavFile": "Recording",
-                    "wavPath": "Folder",
-                    "TotDuration": "Duration (s)",
-                }[self._data.columns[section]]
-                if orientation == C.Qt.Horizontal
-                else str(section + 1)
-            )
-
-
-class Worker(C.QObject):
-    progress = C.Signal(int, int)
-    success = C.Signal(object)
-    failure = C.Signal(str)
-    finished = C.Signal()
-
-    def __init__(self, settings):
-        super().__init__()
-        self.settings = settings
-
-    @C.Slot()
-    def run(self):
-        try:
-            self.success.emit(analyze(self.settings, self.progress.emit))
-        except Exception as exc:
-            import traceback
-
-            traceback.print_exc()
-            self.failure.emit(str(exc))
-        finally:
-            self.finished.emit()
-
-
-class MyWin(W.QMainWindow):
+class MainWindow(W.QMainWindow):
     def __init__(self, root=None):
         super().__init__()
-        base = Path(__file__).resolve().parent
-        self.root = Path(root or base).resolve()
+        self.root = Path(root or PROJECT_ROOT).resolve()
         self.prefs = C.QSettings("FORTH-ICS", "Seabird Detector")
         self.setAcceptDrops(True)
         self.files = []
@@ -105,14 +51,9 @@ class MyWin(W.QMainWindow):
             label("Scopoli’s and Yelkouan shearwaters    /    SPL · FORTH-ICS", "muted")
         )
         footer.addStretch()
-        footer.addWidget(
-            button(
-                "Project & model",
-                lambda: G.QDesktopServices.openUrl(
-                    C.QUrl("https://github.com/SPL-FORTH-ICS/Seabirds-detection")
-                ),
-            )
-        )
+        self.about_button = button("About", self.show_about)
+        self.about_button.hide()  # Enable once the project information is ready.
+        footer.addWidget(self.about_button)
         self.dark = W.QCheckBox("Dark mode")
         self.dark.setChecked(self.prefs.value("dark", False, type=bool))
         self.dark.toggled.connect(self.apply_theme)
@@ -120,6 +61,9 @@ class MyWin(W.QMainWindow):
         layout.addLayout(footer)
         self.apply_theme()
         self.refresh_files()
+
+    def show_about(self):
+        W.QMessageBox.about(self, "About Seabird Detector", "Seabird Detector — SPL · FORTH-ICS")
 
     def path_row(self, placeholder, action):
         edit = W.QLineEdit()
@@ -332,10 +276,7 @@ class MyWin(W.QMainWindow):
         ready = bool(
             self.files and self.pathOUT.text() and Path(self.pathOUT.text()).is_dir()
         )
-        if (
-            not (self.root / "src/lib.py").is_file()
-            or not (self.root / "model/model2run.hdf5").is_file()
-        ):
+        if not all(path.is_file() for path in detector_files(self.root)):
             self.status.setText(
                 "Detector files missing. Follow the setup instructions in README.md."
             )
@@ -420,28 +361,9 @@ class MyWin(W.QMainWindow):
             for name, w in zip(CLASSES, (self.checkBox_sc, self.checkBox_yel))
             if w.isChecked()
         ]
-        if self.df_orig.empty:
-            self.df = self.df_orig.copy()
-        elif self.duration_mode:
-            data = self.df_orig.assign(
-                TotDuration=self.df_orig["stop"] - self.df_orig["start"]
-            )
-            self.df = (
-                data.groupby(["class", "wavFile", "wavPath"], as_index=False)[
-                    "TotDuration"
-                ]
-                .sum()
-                .round(3)
-            )
-        elif len(selected) == 2:
-            self.df = self.df_orig.copy()
-        else:
-            self.df = self.df_orig.loc[self.df_orig["class"].isin(selected)].copy()
-        self.df = self.df.loc[
-            self.df.wavFile.astype(str).str.contains(
-                self.search.text(), case=False, regex=False
-            )
-        ]
+        self.df = result_rows(
+            self.df_orig, selected, self.duration_mode, self.search.text()
+        )
         self.preview.clear()
         self.preview.setVisible(not self.duration_mode and not self.df.empty)
         old = self.proxy.sourceModel()
@@ -472,16 +394,7 @@ class MyWin(W.QMainWindow):
 
     def export(self, ext):
         try:
-            path = unique_path(self.run_output, f"Detections_table.{ext}")
-            if ext == "xlsx":
-                with pd.ExcelWriter(path, engine="openpyxl") as writer:
-                    self.df.to_excel(writer, index=False)
-                    for row in writer.sheets["Sheet1"].iter_rows(min_row=2):
-                        for cell in row:
-                            if cell.data_type == "f":
-                                cell.data_type = "s"
-            else:
-                self.df.to_csv(path, index=False, sep="\t")
+            path = export_table(self.df, self.run_output, ext)
             W.QMessageBox.information(self, "Export complete", str(path))
         except Exception as exc:
             W.QMessageBox.critical(self, "Export failed", str(exc))

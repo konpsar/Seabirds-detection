@@ -916,7 +916,7 @@ wheels = [
 [[package]]
 name = "seabird-detector"
 version = "0.7.0"
-source = { virtual = "." }
+source = { editable = "." }
 dependencies = [
     { name = "librosa" },
     { name = "matplotlib" },

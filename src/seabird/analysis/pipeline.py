@@ -1,68 +1,44 @@
 """Detector adapter: no Qt dependencies."""
 
-from dataclasses import dataclass, replace
+from dataclasses import replace
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 from datetime import datetime
 import multiprocessing as mp
-import re
 import sys
 import pandas as pd
 
-CLASSES = ("Scopoli", "Yelkouan")
+from .settings import CLASSES, MODEL_PATH, PROJECT_ROOT
+from .files import unique_path
+from .exports import write_report
 
 
-@dataclass(frozen=True)
-class Settings:
-    source: Path
-    output: Path
-    files: tuple
-    recursive: bool
-    extract_wavs: bool
-    extract_tgs: bool
-    threshold: float
-    cpus: int
-    root: Path
-
-
-def discover(source, recursive=False, exclude=False):
-    if not source or not Path(source).is_dir():
-        return []
-    root = Path(source)
-    paths = root.rglob("*") if recursive else root.iterdir()
-    return sorted(
-        str(p)
-        for p in paths
-        if p.is_file()
-        and not any(
-            re.fullmatch(r"Seabird_\d{8}_\d{6}_\d{6}", part)
-            for part in p.relative_to(root).parts[:-1]
-        )
-        and p.suffix.lower() == ".wav"
-        and not (exclude and re.search(r"\d{2}h\d{2}m\d{2}s", p.name))
-    )
-
-
-def unique_path(folder, name):
-    path = Path(folder) / name
-    candidate, i = path, 1
-    while candidate.exists():
-        candidate = path.with_name(f"{path.stem}_{i}{path.suffix}")
-        i += 1
-    return candidate
+def detector_files(root):
+    yield root / MODEL_PATH
+    if root != PROJECT_ROOT:
+        yield root / "src/lib.py"
 
 
 def analyze_recording(settings, filename):
     # Call the original predictor directly. Its CSV wrapper builds Windows-only paths.
-    sys.path.insert(0, str(settings.root / "src"))
-    from lib import params, load_wav_part, produce_textgrid_file
-    from detect_from_wavfile_multilabel_Yamnet import (
-        detect_from_wavfile_multilabel_Yamnet,
-    )
+    if settings.root == PROJECT_ROOT:
+        from ..detector.lib import params, load_wav_part, produce_textgrid_file
+        from ..detector.detect_from_wavfile_multilabel_Yamnet import (
+            detect_from_wavfile_multilabel_Yamnet,
+        )
+    else:
+        # Original external checkouts use top-level imports inside spawned workers.
+        source_dir = str(settings.root / "src")
+        if source_dir not in sys.path:
+            sys.path.insert(0, source_dir)
+        from lib import params, load_wav_part, produce_textgrid_file
+        from detect_from_wavfile_multilabel_Yamnet import (
+            detect_from_wavfile_multilabel_Yamnet,
+        )
     import soundfile as sf
 
     source = Path(filename)
-    model = settings.root / "model" / "model2run.hdf5"
+    model = settings.root / MODEL_PATH
     config = dict(params, probThreshold=settings.threshold)
     if sf.info(filename).duration < config["durationInSeconds"]:
         raise ValueError(
@@ -93,7 +69,7 @@ def analyze_recording(settings, filename):
 
 
 def analyze(s, progress):
-    for path in (s.root / "src/lib.py", s.root / "model/model2run.hdf5"):
+    for path in detector_files(s.root):
         if not path.is_file():
             raise FileNotFoundError(f"Missing detector file: {path}")
     s.output.mkdir(parents=True, exist_ok=True)
@@ -113,25 +89,5 @@ def analyze(s, progress):
     data = pd.DataFrame(
         rows, columns=["start", "stop", "class", "wavPath", "wavFile"]
     ).round(3)
-    ended = datetime.now()
-    report = [
-        f"Analysis started: {started}",
-        f"Analysis ended: {ended}",
-        f"Directory analyzed: {s.source}",
-        f"Subfolders included: {s.recursive}",
-        f"Probability threshold: {s.threshold}",
-        f"CPUs used: {workers}",
-        f"Extract WAV: {s.extract_wavs}",
-        f"Extract TextGrid: {s.extract_tgs}",
-        "",
-        "Stats:",
-    ]
-    report.extend(
-        f"{name}: {int((data['class'] == name).sum())}"
-        for name in (*CLASSES, "Overlap")
-    )
-    report.extend(["", f"List of wav files processed ({len(s.files)}):", *s.files])
-    unique_path(s.output, f"Analysis_report_{ended:%d%m%y_%H%M%S}.txt").write_text(
-        "\n".join(report), encoding="utf-8"
-    )
+    write_report(s, data, started, workers)
     return data

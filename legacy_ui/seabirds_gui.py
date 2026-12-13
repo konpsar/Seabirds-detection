@@ -815,8 +815,8 @@ class Ui_MW(object):
         import pandas as pd
         sys.path.append("./src")
         from multiprocessing import Pool, Lock
-        from lib import params
-        from lib import multi_Yamnet_new
+        from seabird.detector.lib import params
+        from seabird.detector.lib import multi_Yamnet_new
         import datetime
 
         remove_intermediate_csv = True

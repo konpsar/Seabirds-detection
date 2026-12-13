@@ -1,9 +1,9 @@
 
 import tensorflow as tf
 from tensorflow.keras import Model, layers
-import features as features_lib
-from params import Params as Params_class
-from yamnet import yamnet
+from . import features as features_lib
+from .params import Params as Params_class
+from .yamnet import yamnet
 from tensorflow.python.util import deprecation
 deprecation._PRINT_DEPRECATION_WARNINGS = False
 

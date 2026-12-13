@@ -46,7 +46,7 @@ def produce_textgrid_file(detMtx,tgtfileName,exportParams):
 def load_wav_part(wavFileName, start, stop):
        import librosa       
        import numpy as np
-       from parameters_Yamnet import params
+       from .parameters_Yamnet import params
        y, _ = librosa.load(wavFileName, sr=params['Fs0'], mono=False, \
                             offset = start, duration=stop-start)
        return y, params['Fs0'], start
@@ -119,7 +119,7 @@ def multi_Yamnet_new(params, wavFilePath, classificationMatrix, folderOUT, model
 
        os.environ['TF_CPP_MIN_LOG_LEVEL'] = '2' 
        try:
-              from detect_from_wavfile_multilabel_Yamnet import detect_from_wavfile_multilabel_Yamnet
+              from .detect_from_wavfile_multilabel_Yamnet import detect_from_wavfile_multilabel_Yamnet
        except Exception as e:
               print("Error in importing necessary libraries. Check if all files are in place.':", err)
        print(u'\u2794 ' + f"Analyzing file {wavFilePath}...")
