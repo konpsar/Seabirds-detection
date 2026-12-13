@@ -13,5 +13,6 @@ def main():
     app = QApplication(sys.argv)
     app.setStyle("Fusion")
     window = MainWindow(Path(sys.argv[1]) if len(sys.argv) > 1 else None)
+    app.setWindowIcon(window.windowIcon())
     window.show()
     return app.exec()

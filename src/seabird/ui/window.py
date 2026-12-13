@@ -33,9 +33,11 @@ class MainWindow(W.QMainWindow):
         self.resize(1040, 820)
         self.setMinimumSize(680, 550)
 
-        icon = self.root / "resources/gui_icons/forth_disk.png"
-        if icon.exists():
-            self.setWindowIcon(G.QIcon(str(icon)))
+        icon_path = Path("resources/gui_icons/forth_disk.png")
+        icon = self.root / icon_path
+        if not icon.is_file():
+            icon = PROJECT_ROOT / icon_path
+        self.setWindowIcon(G.QIcon(str(icon)))
         base = W.QWidget()
         self.setCentralWidget(base)
         layout = W.QVBoxLayout(base)
