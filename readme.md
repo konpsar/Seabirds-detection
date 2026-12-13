@@ -1,13 +1,42 @@
-# Seabirds Detection
+# Seabird Detector
 
-<!--- 
-Todo:
-1. Maybe change name
-2. Add description
-3. Mention [konpsar](https://github.com/konpsar) as contributor
-4. Maybe add license
---->
-This algorithm is a DNN classifier specialized in the acoustic detection of Scopoli’s and Yelkouan shearwater calls. The user can interact with this tool through a Graphical User Interface that runs in python. The classifier is based on the pre-trained weights and architecture of the YAMNet network and an annotated dataset of shearwater calls from Malta and Croatia. The duration of stereo audio content in hours used for training the DNN model: 
+A PySide6 desktop interface for the [SPL-FORTH-ICS Seabirds detector](https://github.com/SPL-FORTH-ICS/Seabirds-detection). It analyzes Scopoli’s and Yelkouan shearwater calls using the original YAMNet predictor and trained weights.
+
+![Seabird Detector setup](resources/desktop.png)
+
+## Setup
+
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and run these commands from this directory. The locked environment uses Python 3.11 and TensorFlow 2.15.
+
+```sh
+uv sync --locked
+uv run --locked python main.py
+```
+
+The app uses the included `src/` and `model/model2run.hdf5`. The legacy PyQt5 entry point (`seabirds_gui.py`) and its separate dependencies (`src/requirements.txt`) are preserved for reference. Use `main.py` in the uv environment.
+
+## Analyze recordings
+
+1. Drop a folder or browse for WAV files. The app accepts either case for the extension. Use mono or stereo recordings at least 0.96 seconds long. Optionally include subfolders or skip file names containing timestamps like `00h15m32s`.
+2. Select an output folder. Choose whether to save individual WAV clips and Praat TextGrid annotations.
+3. Expand **Advanced settings** to adjust the probability threshold (initially 0.75) or parallel processing. Each process loads TensorFlow and the model. Start with **Off** for lower memory use. Preferences and dark mode persist across launches.
+4. Choose **Start analysis**. Progress counts completed recordings. Wait for processing to finish before closing the app.
+
+## Review and export
+
+Each run creates a separate `Seabird_YYYYMMDD_HHMMSS_ffffff` folder containing a text report and any requested clips and annotations. Generated run folders are skipped during recursive input scans. The adapter passes the original model and parameters directly to the predictor, bypassing its Windows-specific CSV wrapper.
+
+Select a row to see a waveform and spectrogram and play up to 30 seconds from the source WAV. The plots average stereo channels. Keep the original recordings in place for review.
+
+Search by recording name, sort columns or filter by species. Both species selected shows all classes. **Total duration per recording** sums intervals by species and recording across both species, including overlapping time. **Export TXT** and **Export Excel** save the current filtered data or duration summary. TXT is tab-separated. Export the table before starting a new analysis.
+
+## Tests
+
+Run `uv run --locked python -m unittest discover -s tests` for the offscreen UI test using synthetic audio and example result rows. It checks filtering, audio preview, duration summaries, exports and empty results independently of model accuracy.
+
+## Training data
+
+The original classifier uses pretrained YAMNet weights and annotated recordings from Malta and Croatia. The table shows hours of stereo audio used for training.
 
 | Origin | Scopoli| Yelkouan | Noise |
 |----------|----------|----------|---------|
@@ -15,95 +44,3 @@ This algorithm is a DNN classifier specialized in the acoustic detection of Scop
 | Croatia    | 0.84   | 0.75    | 3.50    |
 | External    | 0.00    | 0.00    | 4.97    |
 | **Total**  | **2.63** | **2.51** | **16.60**  |
-
-
-## Installation
-
-1. Create a new `python 3.8` environment.
-
-2. Install required packages. 
-
-    ```bash
-    pip install -r src/requirements.txt
-    ```
-
-## Running the Tool
-
-1. Activate python environment.
-
-2. Execute `seabirds_gui.py` file.
-
-    ```bash
-    python3 gui.py
-    ```
-
-![gui](resources/gui.png)
-
-### Configurations/Directories/Settings
-
-All available settings are shown on the first page of the GUI.
-
-#### Mandatory Settings
-
-- **Input Directory**
-
-  Click "Select Input Directory" button and navigate to the folder that contains the wav files for the analysis. When a folder with wav files is selected, the wav files that are going to go through the analysis are shown in the “Files to be processed” text box.
-
-- **Output Directory**
-
-#### Optional Settings 
-<!-- Change here!!!! -->
-- **Extract detected segments** 
-
-  Option to export the wav files of the segments that were detected during the  detection and classification procedure. If we want to extract them, we just check the corresponding checkbox.
-
-- **Separate raven .txt file for each .wav** 
-
-  Option to export the raven compatible results files one per file, instead of one per analysis. If we want to extract one raven compatible .txt and .xlsx per input recording, then we can just check the corresponding checkbox. 
-
-- **Parallelization**
-
-This setting affect the number of CPUs that are used. "No" limits computation to only 1 core. "Mid" will use half the  cores and "Full"" will attempt to use all the available cores.
-
-- **Probability threshold**
-
-Classifier's probability threshold has an important effect on the detection performance. After detection, each event is given a probability of being a respective shearwater species call. If the probability of an event is greater or equal to this threshold then the event will be considered a shearwater call in the respective species class (Scopoli’s or Yelkouan shearwater). For example, if we want to set a probability threshold equal to 0.3, we can type 0.3 or change the spinbox value through the up/down buttons. This parameter can take values from 0.01 to 0.99. By default, a probability threshold equal to 0.5 will be used. On an annotated test set (23 5-min recordings, half with noise class and half with shearwater classes), the following true and false detection rates (TDR and FDR) were obtained at the three different thresholds of _p_ = 0.5, _p_ = 0.6 and _p_ = 0.75: 
-
-| Detection rate | _p_ = 0.5| _p_ = 0.6 | _p_ = 0.75 |
-|----------|----------|----------|---------|
-| Scopoli (TDR) | 94.0%   | 90.5%    | 88.7%    |
-| Yelkouan (TDR) | 64.8%  | 58.1%    | 53.2%    |
-| FDR | 1.60%  | 0.66%    | 0.45%    |
-| Yelkouan identified as Scopoli | 5.5% | 3.4% | 2.6%  |
-| Scopoli identified as Yelkouan | 4.1% | 2.6% | 1.5%  |
-
-After selecting all the desired directories and parameters, RUN button will become available:
-
-<!-- ![ready](Images/ready.png) -->
-
-By clicking run, next screen of the GUI will be shown, where you can initially see the parameters that will be used for the analysis, and when the procedure starts, you can follow the execution of the algorithm (by reading the log as execution proceeds), or Cancel it if desired.
-
-<!-- ![run](Images/run.png) -->
-
-When the execution reaches the end (all input files have been processed), the results screen is shown, where you can see the raven compatible detections table that is also exported in the output/results folder.
-
-<!-- ![results](Images/results.png) -->
-
-### Results
-
-In the corresponding output folder, you can find:
-
-- **`detections`**: A folder where some intermediate files of the analysis are saved, in order to skip the first part of the algorithm if the same files are analyzed again with a different probability threshold.
-
-  - In case you have selected to also export wav audio files for each detection segment, a folder `extracted_segments` where all the segments that have been detected and classified as yelkouan or scopoli are saved in .wav format.
-
-  - In case you haven’t selected to export separated Raven compatible files for each input recording:
-    - `Results.txt`: Detections table compatible with Raven
-    - `Results.xlsx`: Detections table in an Excel file format
-
-  - In case you have selected to export separated Raven compatible files for each input recording, one more subfolder will be created with the title `separated_results`, where all the exported Raven compatible files will be extracted.
-
-- **Analysis_report_XXXXXX_XXXXXX.txt**: A report of the analysis which contains all the important information about the parameters used, the files analyzed, and the exported files.
-
-
-> ⚠️ Important note: In case you re-run the algorithm with the same input folder (e.g. with a different probability threshold), all previous exported segments will be deleted and only the new ones will be kept. The rest of the files won’t be deleted.
